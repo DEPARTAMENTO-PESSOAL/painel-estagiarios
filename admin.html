@@ -1,0 +1,29 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cadastro de Estagiários</title><link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet"></head><body>
+<main><h2 id="ft">Novo estagiário</h2>
+<form class="box" id="f" onsubmit="return false"><div class="fg" id="fg"></div><div class="row" style="margin-top:14px"><button id="sv">Salvar estagiário</button><button type="button" class="sec" id="cl">Limpar formulário</button></div><div id="ms"></div></form>
+<h2>Cadastrados <span class="mut" id="cn"></span></h2><div class="row"><label class="f"><input id="q" placeholder="Buscar por nome, CPF ou lotação"></label></div>
+<div class="box tw" style="margin-top:10px"><table><thead><tr><th>Nome</th><th>CPF</th><th>Lotação</th><th>Vigência final</th><th>Dias</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></main>
+<script src="app.js"></script><script>
+nav('admin.html');let d=DB.load(),ed=-1;
+const inp=([k,t])=>{const id='c_'+F.findIndex(x=>x[0]==k);const l=k.charAt(0)+k.slice(1).toLowerCase();
+return`<label>${l}${t.startsWith('sel')?`<select id="${id}"><option value=""></option>${t.slice(4).split(',').map(o=>`<option>${o}</option>`).join('')}</select>`:`<input id="${id}" type="${t=='date'?'date':t=='num'?'number':'text'}" ${t=='num'?'step="0.01"':''}>`}</label>`};
+document.getElementById('fg').innerHTML=F.map(inp).join('');
+const el=k=>document.getElementById('c_'+F.findIndex(x=>x[0]==k));
+function fill(r){F.forEach(([k])=>el(k).value=r?r[k]??'':'');ed=-1;document.getElementById('ft').textContent='Novo estagiário'}
+function list(){const q=norm(document.getElementById('q').value);
+const rows=d.semas.map((r,i)=>[r,i]).filter(([r])=>!q||norm([r.NOME,r.CPF,r['LOTAÇÃO']].join(' ')).includes(q));
+document.getElementById('cn').textContent='('+rows.length+')';
+document.getElementById('tb').innerHTML=rows.map(([r,i])=>`<tr><td>${esc(r.NOME)}</td><td>${esc(r.CPF)}</td><td>${esc(r['LOTAÇÃO'])}</td><td>${fmt(r['VIGÊNCIA FINAL'])}</td><td class="n">${dias(r['VIGÊNCIA FINAL'])??''}</td><td><button class="sec" onclick="edit(${i})">Editar</button> <button class="del" onclick="rm(${i})">Excluir</button></td></tr>`).join('')||'<tr><td colspan="6">Nenhum estagiário cadastrado.</td></tr>'}
+function edit(i){fill(d.semas[i]);ed=i;document.getElementById('ft').textContent='Editando: '+d.semas[i].NOME;scrollTo(0,0)}
+function rm(i){if(confirm('Excluir '+d.semas[i].NOME+'?')){d.semas.splice(i,1);DB.save(d);list()}}
+const ms=(t,e)=>document.getElementById('ms').innerHTML=`<div class="msg ${e?'err':''}">${t}</div>`;
+document.getElementById('sv').onclick=()=>{const r={};F.forEach(([k,t])=>{let v=el(k).value.trim();r[k]=t=='num'&&v!==''?Number(v):v});
+if(!r.NOME)return ms('Informe o nome do estagiário.',1);
+const dup=d.semas.findIndex((x,i)=>i!=ed&&chave(x)==chave(r));if(dup>=0)return ms('Já existe um cadastro com este CPF/nome: '+esc(d.semas[dup].NOME)+'.',1);
+if(r['VIGÊNCIA INICIAL']&&r['VIGÊNCIA FINAL']&&r['VIGÊNCIA FINAL']<r['VIGÊNCIA INICIAL'])return ms('A vigência final é anterior à inicial.',1);
+ed>=0?d.semas[ed]=r:d.semas.push(r);DB.save(d);ms('Estagiário salvo: '+esc(r.NOME));fill();list()};
+document.getElementById('cl').onclick=()=>{fill();document.getElementById('ms').innerHTML=''};
+document.getElementById('q').oninput=list;list();
+</script></body></html>

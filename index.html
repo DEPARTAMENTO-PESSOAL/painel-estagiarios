@@ -1,0 +1,35 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel de Estagiários</title><link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet"></head><body>
+<main id="m"></main>
+<script src="app.js"></script><script>
+nav('index.html');const d=DB.load(),m=document.getElementById('m');
+if(!d.cubo.length&&!d.semas.length){m.innerHTML='<div class="empty"><h2>Nenhum dado carregado</h2><p>Importe a planilha PAINEL_GESTAO_ESTAGIARIOS e a planilha oficial da SEMAS.</p><a class="btn" href="importar.html">Importar planilhas</a></div>'}
+else{
+const uniq=k=>[...new Set(d.cubo.map(r=>r[k]).filter(Boolean))].sort();
+const sel=(id,t,k,todos)=>`<label>${t}<select id="${id}"><option value="">${todos}</option>${uniq(k).map(v=>`<option>${esc(v)}</option>`).join('')}</select></label>`;
+m.innerHTML=`<p class="mut">Dados atualizados em ${d.atualizado?new Date(d.atualizado).toLocaleString('pt-BR'):'—'} · prazos calculados com a data de hoje (${hoje().toLocaleDateString('pt-BR')})</p>
+<div class="box filters">${sel('fl','Lotação','Lotação','Todas')}${sel('fs','Situação','Situação','Todas')}${sel('fx','Sexo','Sexo','Todos')}${sel('fu','Supervisor','Supervisor estágio','Todos')}
+<label>Buscar<input id="q" placeholder="Nome, curso, local…"></label><button class="sec" id="csv">Exportar CSV</button></div>
+<h2>Base da prefeitura</h2><div class="grid" id="k"></div>
+<div class="two"><div><h2>Distribuição por lotação</h2><div class="box" id="bl"></div></div><div><h2>Prazos de contrato</h2><div class="box" id="bp"></div></div></div>
+<h2>Estagiários no filtro <span class="mut" id="cnt"></span></h2><div class="box tw"><table><thead><tr><th>Nome</th><th>Lotação</th><th>Local de trabalho</th><th>Supervisor</th><th>Curso</th><th>CH</th><th>Término</th><th>Dias</th><th>Prazo</th></tr></thead><tbody id="tb"></tbody></table></div>
+<h2>Cadastro SEMAS (${d.semas.length})</h2><div class="box tw"><table><thead><tr><th>Nome</th><th>Lotação</th><th>Nível</th><th>Curso</th><th>Vigência final</th><th>Dias</th><th>Bolsa</th><th>Empenho</th><th>Rescisão</th></tr></thead><tbody>${
+[...d.semas].sort((a,b)=>(a['VIGÊNCIA FINAL']||'9').localeCompare(b['VIGÊNCIA FINAL']||'9')).map(r=>{const n=dias(r['VIGÊNCIA FINAL']);return`<tr><td>${esc(r.NOME)}</td><td>${esc(r['LOTAÇÃO'])}</td><td>${esc(r.NIVEL)}</td><td>${esc(r.CURSO)}</td><td>${fmt(r['VIGÊNCIA FINAL'])}</td><td class="n">${n??''}</td><td class="n">${brl(r['VALOR BOLSA'])}</td><td>${esc(r.EMPENHO)}</td><td>${r['RESCISÃO']?'<span class="chip bad">'+fmt(r['RESCISÃO'])+'</span>':''}</td></tr>`}).join('')||'<tr><td colspan="9">Nenhum registro. Use Cadastro ou Importar.</td></tr>'}</tbody></table></div>`;
+let cur=[];
+const bars=(items,cls)=>{const mx=Math.max(1,...items.map(i=>i[1]));return items.map(([t,n,c])=>`<div class="bar ${c||cls||''}"><span>${esc(t)}</span><i style="width:${n/mx*100}%"></i><b>${n}</b></div>`).join('')};
+function draw(){const g=id=>document.getElementById(id).value,q=norm(g('q'));
+cur=d.cubo.filter(r=>(!g('fl')||r['Lotação']==g('fl'))&&(!g('fs')||r['Situação']==g('fs'))&&(!g('fx')||r['Sexo']==g('fx'))&&(!g('fu')||r['Supervisor estágio']==g('fu'))&&(!q||norm([r.Nome,r.Curso,r['Local de Trabalho'],r['Instituição'],r.Matricula].join(' ')).includes(q)));
+const c=f=>cur.filter(f).length,fx=r=>faixa(r['Dt. término contrato']);
+const K=[['Estagiários no filtro',cur.length],['Ativos',c(r=>r['Situação']=='Ativo')],['Contratos vencidos',c(r=>fx(r)=='Vencidos'),'bad'],['Vencem em até 30 dias',c(r=>fx(r)=='Até 30 dias'),'warn'],['Vencem em 31 a 60 dias',c(r=>fx(r)=='31 a 60 dias'),'warn'],['Sem data de término',c(r=>fx(r)=='Sem data'),'warn'],['Carga horária 20h',c(r=>r['Carga horária semanal']==20)],['Carga horária 30h',c(r=>r['Carga horária semanal']==30)]];
+document.getElementById('k').innerHTML=K.map(([t,n,s])=>`<div class="kpi ${s||''}"><b>${n}</b><span>${t}</span></div>`).join('');
+const L={};cur.forEach(r=>L[r['Lotação']||'—']=(L[r['Lotação']||'—']||0)+1);
+document.getElementById('bl').innerHTML=bars(Object.entries(L).sort((a,b)=>b[1]-a[1]));
+document.getElementById('bp').innerHTML=bars([['Vencidos','bad'],['Até 30 dias','warn'],['31 a 60 dias','warn'],['61 a 90 dias'],['Mais de 90 dias'],['Sem data','warn']].map(([f,s])=>[f,c(r=>fx(r)==f),s]));
+document.getElementById('cnt').textContent='('+cur.length+')';
+const srt=[...cur].sort((a,b)=>(a['Dt. término contrato']||'9').localeCompare(b['Dt. término contrato']||'9'));
+document.getElementById('tb').innerHTML=srt.map(r=>{const t=r['Dt. término contrato'],f=faixa(t),s=f=='Vencidos'?'bad':f=='Até 30 dias'||f=='Sem data'?'warn':'';return`<tr><td>${esc(r.Nome)}</td><td>${esc(r['Lotação'])}</td><td>${esc(r['Local de Trabalho'])}</td><td>${esc(r['Supervisor estágio'])}</td><td>${esc(r.Curso)}</td><td class="n">${r['Carga horária semanal']??''}</td><td>${fmt(t)}</td><td class="n">${dias(t)??''}</td><td><span class="chip ${s}">${f}</span></td></tr>`}).join('')}
+document.querySelectorAll('select,#q').forEach(e=>e.oninput=draw);
+document.getElementById('csv').onclick=()=>{const h=Object.keys(cur[0]||{});baixar('estagiarios_filtro.csv','\ufeff'+[h,...cur.map(r=>h.map(k=>r[k]))].map(l=>l.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n'),'text/csv')};
+draw()}
+</script></body></html>

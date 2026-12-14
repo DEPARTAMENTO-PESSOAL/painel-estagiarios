@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Importar planilhas</title><link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body>
+<main><p class="mut">As planilhas são lidas no seu navegador e ficam salvas só neste computador. Nada é enviado para a internet.</p>
+<div class="two"><div class="drop box"><h2>Base da prefeitura (PAINEL_GESTAO_ESTAGIARIOS)</h2><p class="mut">Lê a aba CUBO e substitui a base do painel.</p><input type="file" id="fc" accept=".xlsx,.xlsm,.xls"><div id="mc"></div></div>
+<div class="drop box"><h2>Planilha oficial da SEMAS</h2><p class="mut">Lê a aba "MOVIMENTAÇÃO DO MÊS". Atualiza quem já existe (por CPF ou nome) e adiciona os novos.</p><input type="file" id="fs" accept=".xlsx,.xlsm,.xls"><div id="ms"></div></div></div>
+<h2>Cópia de segurança</h2><div class="box row"><button class="sec" id="ex">Baixar backup (.json)</button><label class="mut">Restaurar backup<input type="file" id="fb" accept=".json"></label><button class="del" id="lp">Apagar todos os dados</button><div id="mb"></div></div></main>
+<script src="app.js"></script><script>
+nav('importar.html');const out=(id,t,e)=>document.getElementById(id).innerHTML=`<div class="msg ${e?'err':''}">${t}</div>`;
+document.getElementById('fc').onchange=async e=>{try{const c=parseCubo(await readBook(e.target.files[0])),d=DB.load();d.cubo=c;DB.save(d);out('mc',`${c.length} estagiários importados. <a href="index.html">Abrir painel</a>`)}catch(x){out('mc',x.message,1)}};
+document.getElementById('fs').onchange=async e=>{try{const s=parseSemas(await readBook(e.target.files[0])),d=DB.load();let a=0,u=0;
+s.forEach(r=>{const i=d.semas.findIndex(x=>chave(x)==chave(r));if(i>=0){d.semas[i]={...d.semas[i],...Object.fromEntries(Object.entries(r).filter(([,v])=>v!==''))};u++}else{d.semas.push(r);a++}});
+DB.save(d);out('ms',`${a} novos e ${u} atualizados. <a href="admin.html">Ver cadastro</a>`)}catch(x){out('ms',x.message,1)}};
+document.getElementById('ex').onclick=()=>baixar('backup_estagiarios_'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(DB.load()),'application/json');
+document.getElementById('fb').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.cubo)||!Array.isArray(d.semas))throw 0;DB.save(d);out('mb','Backup restaurado.')}catch{out('mb','Arquivo de backup inválido.',1)}};
+document.getElementById('lp').onclick=()=>{if(confirm('Apagar todos os dados deste navegador?')){localStorage.removeItem(K);out('mb','Dados apagados.')}};
+</script></body></html>
